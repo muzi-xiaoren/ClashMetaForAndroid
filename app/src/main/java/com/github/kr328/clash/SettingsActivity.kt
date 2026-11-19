@@ -75,9 +75,7 @@ class SettingsActivity : BaseActivity<SettingsDesign>() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.update_available)
             .setMessage(getString(R.string.update_available_message, current, release.name, release.notes))
-            .setPositiveButton(R.string.update_download) { _, _ ->
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.pageUrl)))
-            }
+            .setPositiveButton(R.string.update_download) { _, _ -> openInBrowser(release.pageUrl) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
@@ -91,6 +89,11 @@ class SettingsActivity : BaseActivity<SettingsDesign>() {
         design.showToast(R.string.copied, ToastDuration.Short)
 
         // The link is already on the clipboard, so a phone without a browser loses nothing.
+        openInBrowser(url)
+    }
+
+    /** Does nothing, instead of crashing, on a phone with no app that can open [url]. */
+    private fun openInBrowser(url: String) {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (_: ActivityNotFoundException) {

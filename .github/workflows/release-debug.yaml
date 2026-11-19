@@ -1,8 +1,9 @@
 name: Release Debug APK
 
-# Build the (unsigned) debug APKs and publish them to a GitHub Release.
-# Triggered by pushing a tag like `debug-*`, so no signing key or collaborator
-# API access is needed — the in-workflow GITHUB_TOKEN has the write permission.
+# Build the alpha APKs and publish them to a GitHub Release. They are signed with the
+# fixed debug key committed to this fork (release.keystore + signing.properties), so
+# every build installs over the previous one. Triggered by pushing a tag like `debug-*`;
+# no secret is needed — the in-workflow GITHUB_TOKEN has the write permission.
 on:
   push:
     tags:
@@ -70,7 +71,7 @@ jobs:
           prerelease: true
           fail_on_unmatched_files: true
           body: |
-            Unsigned debug build of CMFA with the WebDAV cloud sync feature.
+            Debug build of CMFA with the WebDAV cloud sync feature, signed with this fork's fixed debug key.
             Install the APK matching your phone's ABI (most modern phones: `arm64-v8a`; if unsure use `universal`).
           files: |
             app/build/outputs/apk/alpha/release/*.apk
