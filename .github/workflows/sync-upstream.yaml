@@ -4,9 +4,11 @@ name: Sync Upstream
 # commits sit on top of upstream and are preserved by the merge. If upstream
 # ever edits the same lines we did, the merge step fails loudly.
 #
-# Code is synced on every run, but a release is only published when upstream
-# actually ships a new version (versionName changes) — not for every commit,
-# so routine dependency bumps don't spam releases.
+# Code is synced on every run, but a release is only published once per upstream
+# version (when the tag v<versionName>-webdav does not exist yet) — not for every
+# commit, so routine dependency bumps don't spam releases. Going by the tag rather
+# than by "did this merge change the version" means a run whose build failed is
+# retried by the next run instead of that version being skipped for good.
 #
 # Merge, build and release all run in one job on purpose: the build happens in
 # the same working tree we just merged, so we never build a pre-merge commit.
@@ -65,12 +67,13 @@ jobs:
             echo "changed=true" >> $GITHUB_OUTPUT
           fi
 
-          if [ "$VERSION_BEFORE" != "$VERSION_AFTER" ]; then
-            echo "Upstream shipped a new version: $VERSION_BEFORE -> $VERSION_AFTER"
-            echo "released=true" >> $GITHUB_OUTPUT
-          else
-            echo "Version unchanged ($VERSION_AFTER) - syncing code only, no release."
+          TAG="v${VERSION_AFTER}-webdav"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null 2>&1; then
+            echo "$TAG is already released - syncing code only, no release."
             echo "released=false" >> $GITHUB_OUTPUT
+          else
+            echo "$TAG is not released yet ($VERSION_BEFORE -> $VERSION_AFTER) - building it."
+            echo "released=true" >> $GITHUB_OUTPUT
           fi
 
           echo "version=$VERSION_AFTER" >> $GITHUB_OUTPUT
@@ -79,7 +82,7 @@ jobs:
         if: steps.merge.outputs.changed == 'true'
         run: git push origin HEAD:main
 
-      # ---- only when upstream actually released a new version ----
+      # ---- only when this upstream version has no fork release yet ----
 
       - name: Checkout submodules
         if: steps.merge.outputs.released == 'true'
@@ -124,7 +127,7 @@ jobs:
 
       - name: Publish Release
         if: steps.merge.outputs.released == 'true'
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.merge.outputs.version }}-webdav
           name: v${{ steps.merge.outputs.version }} (WebDAV sync)
@@ -165,7 +168,7 @@ jobs:
           esac
           case "$RELEASED" in
             true)  RELEASE="v${VERSION}-webdav" ;;
-            false) RELEASE="版本未变，未发布" ;;
+            false) RELEASE="v${VERSION}-webdav 已发布过，本次未发布" ;;
             *)     RELEASE="未发布" ;;
           esac
           if [ "$RELEASED" = "true" ] && [ "$JOB_STATUS" != "success" ]; then
